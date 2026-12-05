@@ -83,9 +83,10 @@ type Authority struct {
 	sshCAHostFederatedCerts []ssh.PublicKey
 
 	// CRL vars
-	crlTicker  *time.Ticker
-	crlStopper chan struct{}
-	crlMutex   sync.Mutex
+	crlTicker     *time.Ticker
+	crlStopper    chan struct{}
+	crlMutex      sync.Mutex
+	crlDeltaCache crlDeltaCache
 
 	// If true, do not re-initialize
 	initOnce  bool

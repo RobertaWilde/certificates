@@ -247,6 +247,12 @@ func (ca *CA) Init(cfg *config.Config) (*CA, error) {
 	// Mount the CRL to the insecure mux
 	insecureMux.Get("/crl", api.CRL)
 	insecureMux.Get("/1.0/crl", api.CRL)
+	insecureMux.Get("/crl/manifest", api.CRLManifest)
+	insecureMux.Get("/1.0/crl/manifest", api.CRLManifest)
+	insecureMux.Get("/crl/delta", api.CRLDelta)
+	insecureMux.Get("/1.0/crl/delta", api.CRLDelta)
+	insecureMux.Get("/crl/shards/{index}", api.CRLShard)
+	insecureMux.Get("/1.0/crl/shards/{index}", api.CRLShard)
 
 	// Add ACME api endpoints in /acme and /1.0/acme
 	dns := cfg.DNSNames[0]
