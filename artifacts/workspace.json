@@ -1,0 +1,17 @@
+{
+  "root": "/home/dev/feedback/uid69605",
+  "B": "/home/dev/feedback/uid69605",
+  "sha": "dbb82d43605c024a6ff244e11dbaf84cdbca3654",
+  "wslDistro": "Ubuntu-26.04",
+  "source": {
+    "owner": "smallstep",
+    "repo": "certificates",
+    "sha": "dbb82d43605c024a6ff244e11dbaf84cdbca3654"
+  },
+  "fork": {
+    "owner": "RobertaWilde",
+    "repo": "certificates",
+    "cloneUrl": "https://github.com/RobertaWilde/certificates.git"
+  },
+  "at": "2026-12-06T01:04:24.721Z"
+}

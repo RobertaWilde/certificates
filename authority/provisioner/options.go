@@ -11,6 +11,7 @@ import (
 	"go.step.sm/crypto/x509util"
 
 	"github.com/smallstep/certificates/authority/policy"
+	"github.com/smallstep/certificates/authority/policy/usage"
 	"github.com/smallstep/certificates/authority/provisioner/wire"
 )
 
@@ -20,10 +21,18 @@ type CertificateOptions interface {
 	Options(SignOptions) []x509util.Option
 }
 
-type certificateOptionsFunc func(SignOptions) []x509util.Option
+type certificateOptionsFunc struct {
+	options      func(SignOptions) []x509util.Option
+	templateType usage.TemplateType
+}
 
-func (fn certificateOptionsFunc) Options(so SignOptions) []x509util.Option {
-	return fn(so)
+func (f certificateOptionsFunc) Options(signOpts SignOptions) []x509util.Option {
+	return f.options(signOpts)
+}
+
+// UsageTemplateType returns the template type bound to the rendered template.
+func (f certificateOptionsFunc) UsageTemplateType() usage.TemplateType {
+	return f.templateType
 }
 
 // Options are a collection of custom options that can be added to
@@ -81,6 +90,11 @@ type X509Options struct {
 
 	// TemplateFile points to a file containing a X.509 certificate template.
 	TemplateFile string `json:"templateFile,omitempty"`
+
+	// TemplateType selects the strong key-usage and extended-key-usage profile
+	// enforced before the certificate is signed. When empty, the built-in
+	// default template profile is inferred from the selected default template.
+	TemplateType string `json:"templateType,omitempty"`
 
 	// TemplateData is a JSON object with variables that can be used in custom
 	// templates.
@@ -154,7 +168,12 @@ func CustomTemplateOptions(o *Options, data x509util.TemplateData, defaultTempla
 		}
 	}
 
-	return certificateOptionsFunc(func(so SignOptions) []x509util.Option {
+	templateType, err := resolveUsageTemplateType(opts, defaultTemplate)
+	if err != nil {
+		return nil, err
+	}
+
+	applyOptions := func(so SignOptions) []x509util.Option {
 		// We're not provided user data without custom templates.
 		if !opts.HasTemplate() {
 			return []x509util.Option{
@@ -191,7 +210,36 @@ func CustomTemplateOptions(o *Options, data x509util.TemplateData, defaultTempla
 		return []x509util.Option{
 			x509util.WithTemplateBase64(template, data),
 		}
-	}), nil
+	}
+
+	return certificateOptionsFunc{options: applyOptions, templateType: templateType}, nil
+}
+
+func resolveUsageTemplateType(opts *X509Options, defaultTemplate string) (usage.TemplateType, error) {
+	if opts != nil && strings.TrimSpace(opts.TemplateType) != "" {
+		templateType, ok := usage.ParseTemplateType(opts.TemplateType)
+		if !ok {
+			return usage.TemplateUnknown, errors.Errorf("invalid x509.templateType %q", opts.TemplateType)
+		}
+		return templateType, nil
+	}
+
+	if opts != nil && opts.HasTemplate() {
+		return usage.TemplateCustom, nil
+	}
+
+	switch defaultTemplate {
+	case x509util.DefaultLeafTemplate:
+		return usage.TemplateTLSLeaf, nil
+	case x509util.DefaultIIDLeafTemplate:
+		return usage.TemplateIIDLeaf, nil
+	case x509util.DefaultAdminLeafTemplate:
+		return usage.TemplateAdminLeaf, nil
+	case x509util.DefaultAttestedLeafTemplate:
+		return usage.TemplateClientAuth, nil
+	default:
+		return usage.TemplateTLSLeaf, nil
+	}
 }
 
 // unsafeParseSigned parses the given token and returns all the claims without

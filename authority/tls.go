@@ -26,6 +26,7 @@ import (
 	"go.step.sm/crypto/x509util"
 
 	"github.com/smallstep/certificates/authority/config"
+	"github.com/smallstep/certificates/authority/policy/usage"
 	"github.com/smallstep/certificates/authority/provisioner"
 	casapi "github.com/smallstep/certificates/cas/apiv1"
 	"github.com/smallstep/certificates/db"
@@ -124,10 +125,11 @@ func (a *Authority) SignWithContext(ctx context.Context, csr *x509.CertificateRe
 
 func (a *Authority) signX509(ctx context.Context, csr *x509.CertificateRequest, signOpts provisioner.SignOptions, extraOpts ...provisioner.SignOption) ([]*x509.Certificate, provisioner.Interface, error) {
 	var (
-		certOptions    []x509util.Option
-		certValidators []provisioner.CertificateValidator
-		certModifiers  []provisioner.CertificateModifier
-		certEnforcers  []provisioner.CertificateEnforcer
+		certOptions       []x509util.Option
+		certValidators    []provisioner.CertificateValidator
+		certModifiers     []provisioner.CertificateModifier
+		certEnforcers     []provisioner.CertificateEnforcer
+		usageTemplateType usage.TemplateType
 	)
 
 	opts := []any{errs.WithKeyVal("csr", csr), errs.WithKeyVal("signOptions", signOpts)}
@@ -160,6 +162,9 @@ func (a *Authority) signX509(ctx context.Context, csr *x509.CertificateRequest, 
 		// Adds new options to NewCertificate
 		case provisioner.CertificateOptions:
 			certOptions = append(certOptions, k.Options(signOpts)...)
+			if provider, ok := k.(interface{ UsageTemplateType() usage.TemplateType }); ok {
+				usageTemplateType = provider.UsageTemplateType()
+			}
 
 		// Validate the given certificate request.
 		case provisioner.CertificateRequestValidator:
@@ -273,6 +278,13 @@ func (a *Authority) signX509(ctx context.Context, csr *x509.CertificateRequest, 
 				opts...,
 			)
 		}
+	}
+
+	if err := a.checkUsagePolicy(usageTemplateType, leaf); err != nil {
+		return nil, prov, errs.ApplyOptions(
+			errs.ForbiddenErr(err, "error validating certificate usage policy"),
+			opts...,
+		)
 	}
 
 	// Check if authority is allowed to sign the certificate
